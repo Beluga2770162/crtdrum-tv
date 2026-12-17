@@ -10,6 +10,7 @@
 
 static int16_t sonido[NUM_TAMB][MUESTRAS] __attribute__((aligned(32)));
 static float   brillo[NUM_TAMB];
+static int16_t base[BASE] __attribute__((aligned(32)));
 
 static void tocar(int t, int vol)
 {
@@ -19,19 +20,26 @@ static void tocar(int t, int vol)
     brillo[t] = 1.0f;
 }
 
-/* Cuatro columnas de franjas (bombo, caja, platillo, tom) */
+/* Cuatro columnas neon (bombo, caja, platillo, tom) */
 static void dibujar(u32 *fb, int cuadro)
 {
     static const int periodo[NUM_TAMB] = { 80, 40, 12, 56 };
+    /* Y, Cb, Cr: magenta y cian alternados */
+    static const int color[2][3] = { { 107, 202, 222 }, { 170, 166, 16 } };
     for (int y = 0; y < ALTO; y++) {
         u32 *linea = fb + y * (ANCHO / 2);
         for (int x = 0; x < ANCHO / 2; x++) {
             int t = x / 80, dentro = x % 80;
-            int l = 16;
+            int l = 16, cb = 128, cr = 128;
             if (dentro >= 8 && dentro < 72 &&
-                (y + cuadro) % periodo[t] < periodo[t] / 2)
-                l = 45 + (int)(190 * brillo[t]);
-            linea[x] = ((u32)l << 24) | (128u << 16) | ((u32)l << 8) | 128u;
+                (y + cuadro) % periodo[t] < periodo[t] / 2) {
+                float k = 0.3f + 0.7f * brillo[t];
+                const int *c = color[t & 1];
+                l  = 16  + (int)((c[0] - 16) * k);
+                cb = 128 + (int)((c[1] - 128) * k);
+                cr = 128 + (int)((c[2] - 128) * k);
+            }
+            linea[x] = ((u32)l << 24) | ((u32)cb << 16) | ((u32)l << 8) | (u32)cr;
         }
     }
 }
@@ -47,7 +55,7 @@ int main(void)
     GXRModeObj *modo = &TVNtsc240Ds;
     Golpe control = {0, 0}, nunchuk = {0, 0};
     float umbral = 2.2f;
-    int actual = 0, cuadro = 0;
+    int actual = 0, cuadro = 0, con_base = 0;
 
     VIDEO_Init();
     WPAD_Init();
@@ -60,6 +68,9 @@ int main(void)
         generar(t, sonido[t]);
         DCFlushRange(sonido[t], sizeof(sonido[t]));
     }
+    generar_base(base);
+    DCFlushRange(base, sizeof(base));
+
     for (int i = 0; i < 2; i++)
         fb[i] = (u32 *)MEM_K0_TO_K1(SYS_AllocateFramebuffer(modo));
 
@@ -79,6 +90,15 @@ int main(void)
         if ((pulsado & WPAD_BUTTON_HOME) || SYS_ResetButtonDown()) break;
         if ((pulsado & WPAD_BUTTON_PLUS)  && umbral > 1.6f) umbral -= 0.2f;
         if ((pulsado & WPAD_BUTTON_MINUS) && umbral < 3.4f) umbral += 0.2f;
+
+        if (pulsado & WPAD_BUTTON_1) {
+            con_base = !con_base;
+            if (con_base)
+                ASND_SetInfiniteVoice(0, VOICE_MONO_16BIT, HZ, 0,
+                                      base, sizeof(base), 110, 110);
+            else
+                ASND_StopVoice(0);
+        }
 
         float p = detectar(&control,
                            magnitud(d->gforce.x, d->gforce.y, d->gforce.z), umbral);

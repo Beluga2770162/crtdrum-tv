@@ -11,6 +11,7 @@ No necesitas amplificador ni tocar la pantalla. Usa la correa del Wiimote.
 | Golpe manteniendo A + B | tom |
 | Golpe con el Nunchuk (opcional) | bombo |
 | Golpe con Nunchuk manteniendo Z | tom |
+| 1 | encender / apagar la base cyberpunk (110 bpm) |
 | + / − | más / menos sensible |
 | HOME o RESET | salir |
 
