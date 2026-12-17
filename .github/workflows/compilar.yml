@@ -1,0 +1,15 @@
+name: compilar
+on: [push, workflow_dispatch]
+jobs:
+  wii:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitppc
+    steps:
+      - uses: actions/checkout@v4
+      - run: make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crtdrumtv-para-la-SD
+          path: |
+            apps/crtdrumtv/boot.dol
+            apps/crtdrumtv/meta.xml
